@@ -252,6 +252,7 @@ impl EditorState {
     }
 
     pub fn save_config(&mut self, new_config: AppConfig) {
+        crate::secure_tokens::delete_cleared_tokens(&self.app_config.tokens, &new_config.tokens);
         let disk_config = AppConfig {
             tokens: crate::secure_tokens::prepare_tokens_for_save(&new_config.tokens),
             ..new_config.clone()
