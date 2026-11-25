@@ -6,6 +6,7 @@ use crate::ui::api_preset_dialog::{self, DialogAction, DialogState};
 use crate::ui::editor_font::FontFamilyKind;
 use crate::ui::find_replace_bar::FindReplaceAction;
 use crate::ui::images_view::ImagesViewState;
+use crate::ui::ime::ImeState;
 use crate::ui::send_palette::{self, PaletteAction, SendPaletteState};
 use crate::ui::tab_bar::TabBarAction;
 use crate::ui::{
@@ -57,6 +58,7 @@ struct EditorWindow {
     focus_requested: bool,
     state: EditorState,
     images: ImagesViewState,
+    ime: ImeState,
     preset_dialog: Option<DialogState>,
     send_palette: SendPaletteState,
     close_tab_confirm: Option<usize>,
@@ -85,6 +87,7 @@ impl EditorWindow {
             focus_requested: false,
             state,
             images: ImagesViewState::default(),
+            ime: ImeState::default(),
             preset_dialog: None,
             send_palette: SendPaletteState::default(),
             close_tab_confirm: None,
@@ -112,6 +115,7 @@ impl EditorWindow {
             focus_requested: true,
             state,
             images: ImagesViewState::default(),
+            ime: ImeState::default(),
             preset_dialog: None,
             send_palette: SendPaletteState::default(),
             close_tab_confirm: None,
@@ -902,6 +906,22 @@ impl EditorWindow {
                     .on_hover_text(
                         "Memo Mode (-memo): Do not ask to save unsaved changes when closing tabs or window (Ctrl+S / File -> Save still works)",
                     );
+
+                if cfg!(target_os = "linux") {
+                    let mut osk_shown = !self.ime.osk_hidden;
+                    if ui
+                        .checkbox(&mut osk_shown, "Screen Keyboard")
+                        .on_hover_text(
+                            "Turn OFF to keep the on-screen keyboard closed while editing",
+                        )
+                        .changed()
+                    {
+                        self.ime.osk_hidden = !osk_shown;
+                        if let Some(tab) = self.state.current_mut() {
+                            tab.request_focus = true;
+                        }
+                    }
+                }
             });
 
             if let Some(tab_title) = incoming_drop_tab_title {
@@ -1860,6 +1880,16 @@ impl KotomemoApp {
 }
 
 impl eframe::App for KotomemoApp {
+    fn raw_input_hook(&mut self, _ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        if cfg!(not(target_os = "macos")) {
+            if let Some(root_win) = self.windows.first_mut() {
+                root_win
+                    .ime
+                    .filter_super_key_events(&mut raw_input.events, raw_input.focused);
+            }
+        }
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.poll_ipc();
 
@@ -1948,6 +1978,12 @@ impl eframe::App for KotomemoApp {
             }
         }
 
+        if let Some(root_win) = self.windows.first() {
+            // After all root widgets, and before the secondary viewports end
+            // (egui-winit reads the root input when handling their output).
+            root_win.ime.finalize_output(ui.ctx());
+        }
+
         // 2. Render Secondary Windows (windows[1..]) via immediate viewports
         let num_windows = self.windows.len();
         for idx in 1..num_windows {
@@ -1977,6 +2013,13 @@ impl eframe::App for KotomemoApp {
             let ctx = ui.ctx().clone();
             ctx.show_viewport_immediate(vp_id, builder, |vp_ui, _class| {
                 let win = &mut self.windows[idx];
+                // `raw_input_hook` only runs for the root viewport.
+                if cfg!(not(target_os = "macos")) {
+                    vp_ui.input_mut(|i| {
+                        let focused = i.focused;
+                        win.ime.filter_super_key_events(&mut i.events, focused);
+                    });
+                }
                 if vp_ui.input(|i| i.focused) {
                     self.last_focused_viewport = vp_id;
                 }
@@ -2014,6 +2057,7 @@ impl eframe::App for KotomemoApp {
                 };
 
                 let (cmd, drag_start) = win.render(vp_ui, &others, incoming_drop, outgoing_hint);
+                win.ime.finalize_output(vp_ui.ctx());
                 if !matches!(cmd, WindowCommand::None) {
                     pending_commands.push(cmd);
                 }

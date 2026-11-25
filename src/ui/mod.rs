@@ -4,6 +4,7 @@ pub mod editor_font;
 pub mod editor_pane;
 pub mod find_replace_bar;
 pub mod images_view;
+pub mod ime;
 pub mod save_first_dialog;
 pub mod send_palette;
 pub mod status_bar;

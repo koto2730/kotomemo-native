@@ -241,6 +241,7 @@ pub fn show(
 
     let mut gutter_rect_opt = None;
     let mut bottom_clicked = false;
+    let mut bottom_hovered = false;
 
     let mut output = ui
         .horizontal_top(|ui| {
@@ -281,6 +282,7 @@ pub fn show(
                     let (_, bottom_rect) = ui.allocate_space(egui::vec2(bottom_width, extra_bottom));
                     ui.painter().rect_filled(bottom_rect, 0.0, editor_bg);
                     let bottom_resp = ui.interact(bottom_rect, bottom_space_id, egui::Sense::click());
+                    bottom_hovered = bottom_resp.hovered();
                     if bottom_resp.clicked() {
                         bottom_clicked = true;
                     }
@@ -293,6 +295,17 @@ pub fn show(
 
     if tab.request_focus {
         tab.request_focus = false;
+        output.response.request_focus();
+    }
+
+    // egui drops the focus as soon as a button is pressed outside the
+    // `TextEdit` rect (e.g. below the last line). Keep it on right-press, so
+    // the IME/on-screen keyboard is not closed by opening the context menu.
+    // `tab.has_focus` still holds the previous frame's state here.
+    if tab.has_focus
+        && (output.response.hovered() || bottom_hovered)
+        && ui.input(|i| i.pointer.button_pressed(egui::PointerButton::Secondary))
+    {
         output.response.request_focus();
     }
 
