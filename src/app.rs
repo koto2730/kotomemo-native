@@ -739,25 +739,6 @@ impl EditorWindow {
                 });
 
                 ui.menu_button("Format", |ui| {
-                    if ui
-                        .add(egui::Button::selectable(self.state.word_wrap, "Word Wrap")
-                            .shortcut_text("Alt+Z"))
-                        .clicked()
-                    {
-                        self.state.toggle_word_wrap();
-                        ui.close();
-                    }
-                    if ui
-                        .add(egui::Button::selectable(
-                            self.state.show_line_numbers,
-                            "Show Line Numbers",
-                        ))
-                        .clicked()
-                    {
-                        self.state.toggle_line_numbers();
-                        ui.close();
-                    }
-                    ui.separator();
                     ui.menu_button("Line Ending", |ui| {
                         if ui.button("LF").clicked() {
                             self.state.set_line_ending(LineEnding::Lf);
