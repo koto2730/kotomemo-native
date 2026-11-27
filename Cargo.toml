@@ -19,6 +19,10 @@ time = "0.3"
 ureq = "3.4.0"
 keyring = { version = "3", features = ["windows-native", "apple-native", "sync-secret-service"] }
 
+[target."cfg(target_os = \"linux\")".dependencies]
+# Talks to Fcitx5. Already used by eframe (accessibility), so no new crate.
+zbus = "5"
+
 [target."cfg(windows)".build-dependencies]
 winres = "0.1.12"
 

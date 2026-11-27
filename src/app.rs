@@ -1861,16 +1861,6 @@ impl KotomemoApp {
 }
 
 impl eframe::App for KotomemoApp {
-    fn raw_input_hook(&mut self, _ctx: &egui::Context, raw_input: &mut egui::RawInput) {
-        if cfg!(not(target_os = "macos")) {
-            if let Some(root_win) = self.windows.first_mut() {
-                root_win
-                    .ime
-                    .filter_super_key_events(&mut raw_input.events, raw_input.focused);
-            }
-        }
-    }
-
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.poll_ipc();
 
@@ -1994,13 +1984,6 @@ impl eframe::App for KotomemoApp {
             let ctx = ui.ctx().clone();
             ctx.show_viewport_immediate(vp_id, builder, |vp_ui, _class| {
                 let win = &mut self.windows[idx];
-                // `raw_input_hook` only runs for the root viewport.
-                if cfg!(not(target_os = "macos")) {
-                    vp_ui.input_mut(|i| {
-                        let focused = i.focused;
-                        win.ime.filter_super_key_events(&mut i.events, focused);
-                    });
-                }
                 if vp_ui.input(|i| i.focused) {
                     self.last_focused_viewport = vp_id;
                 }

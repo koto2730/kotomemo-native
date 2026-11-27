@@ -5,6 +5,7 @@ mod attachments;
 mod clipboard;
 mod editor_state;
 mod entity;
+mod fcitx5;
 mod finder_state;
 mod fonts;
 mod io;
@@ -101,6 +102,7 @@ fn main() -> eframe::Result {
         native_options,
         Box::new(move |cc| {
             fonts::setup(&cc.egui_ctx);
+            cc.egui_ctx.add_plugin(ui::ime::ImePlugin::default());
             primary_ipc.set_egui_ctx(cc.egui_ctx.clone());
             Ok(Box::new(KotomemoApp::new(
                 initial_paths,
