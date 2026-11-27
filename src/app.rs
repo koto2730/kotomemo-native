@@ -1568,6 +1568,8 @@ pub struct KotomemoApp {
     icon: Arc<egui::IconData>,
     active_tab_drag: Option<ActiveTabDrag>,
     primary_ipc: Option<PrimaryInstance>,
+    #[cfg(target_os = "linux")]
+    fcitx5_bridge: crate::fcitx5::Fcitx5Bridge,
 }
 
 impl KotomemoApp {
@@ -1585,6 +1587,8 @@ impl KotomemoApp {
             icon,
             active_tab_drag: None,
             primary_ipc,
+            #[cfg(target_os = "linux")]
+            fcitx5_bridge: crate::fcitx5::Fcitx5Bridge::new(),
         }
     }
 
@@ -1861,6 +1865,19 @@ impl KotomemoApp {
 }
 
 impl eframe::App for KotomemoApp {
+    // Runs for the root window only, before `ImePlugin` drops the `Super`
+    // shortcuts.
+    #[cfg(target_os = "linux")]
+    fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        let super_down_before = ctx
+            .with_plugin(|plugin: &mut crate::ui::ime::ImePlugin| {
+                plugin.super_down(ViewportId::ROOT)
+            })
+            .unwrap_or(false);
+        self.fcitx5_bridge
+            .process_raw_input(ctx, raw_input, super_down_before);
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.poll_ipc();
 
@@ -1947,6 +1964,15 @@ impl eframe::App for KotomemoApp {
                     });
                 }
             }
+        }
+
+        // Needs the IME output of the frame, before `finalize_output` modifies
+        // it.
+        #[cfg(target_os = "linux")]
+        {
+            let caret_rect = ui.ctx().output(|o| o.ime.map(|ime| ime.cursor_rect));
+            self.fcitx5_bridge
+                .update_cursor_rect_and_focus(ui.ctx(), caret_rect);
         }
 
         if let Some(root_win) = self.windows.first() {

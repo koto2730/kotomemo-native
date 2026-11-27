@@ -4,22 +4,11 @@
 use egui::{Event, Key, ViewportId};
 use std::collections::HashMap;
 
-/// Pre-processes the input of every window before egui sees it. On Linux the
-/// keys go to Fcitx5 first; then the leftovers of `Super` shortcuts are
-/// dropped.
+/// Pre-processes the input of every window before egui sees it: drops the
+/// leftovers of `Super` shortcuts.
 #[derive(Default)]
 pub struct ImePlugin {
-    windows: HashMap<ViewportId, WindowInput>,
-}
-
-#[derive(Default)]
-struct WindowInput {
-    super_keys: SuperKeys,
-    #[cfg(target_os = "linux")]
-    fcitx5: crate::fcitx5::Fcitx5Bridge,
-    /// A text field had the focus at the end of the last frame.
-    #[cfg(target_os = "linux")]
-    text_focused: bool,
+    windows: HashMap<ViewportId, SuperKeys>,
 }
 
 impl egui::Plugin for ImePlugin {
@@ -29,50 +18,25 @@ impl egui::Plugin for ImePlugin {
 
     // Unlike `eframe::App::raw_input_hook`, this runs for secondary viewports
     // too.
-    fn input_hook(&mut self, ctx: &egui::Context, input: &mut egui::RawInput) {
+    fn input_hook(&mut self, _ctx: &egui::Context, input: &mut egui::RawInput) {
         // Forget closed windows.
         self.windows
             .retain(|id, _| input.viewports.contains_key(id));
-        let window = self.windows.entry(input.viewport_id).or_default();
-
-        #[cfg(target_os = "linux")]
-        window.fcitx5.process_input(ctx, input, window.text_focused);
-        #[cfg(not(target_os = "linux"))]
-        let _ = ctx;
+        let super_keys = self.windows.entry(input.viewport_id).or_default();
 
         if cfg!(not(target_os = "macos")) {
-            window.super_keys.filter(&mut input.events, input.focused);
+            super_keys.filter(&mut input.events, input.focused);
         }
     }
 }
 
 #[cfg(target_os = "linux")]
 impl ImePlugin {
-    /// Reports the focus and the cursor position of the current window to
-    /// Fcitx5. Needs the IME output of the frame, before it is modified.
-    fn end_frame(&mut self, ctx: &egui::Context) {
-        let Some(window) = self.windows.get_mut(&ctx.viewport_id()) else {
-            return;
-        };
-        let ime = ctx.output(|o| o.ime);
-        let password = ime.is_some_and(|ime| ime.purpose == egui::IMEPurpose::Password);
-        window.text_focused = !password && ctx.text_edit_focused();
-
-        let (focused, inner_rect) = ctx.input(|i| (i.focused, i.viewport().inner_rect));
-        let cursor = ime.map(|ime| {
-            // Screen coordinates where known (X11); Wayland doesn't tell
-            // where the window is.
-            let origin = inner_rect.map_or(egui::Vec2::ZERO, |r| r.min.to_vec2());
-            let scale = ctx.pixels_per_point();
-            let rect = ime.cursor_rect.translate(origin);
-            (
-                (rect.min.x * scale).round() as i32,
-                (rect.min.y * scale).round() as i32,
-                ((rect.width() * scale).round() as i32).max(1),
-                ((rect.height() * scale).round() as i32).max(1),
-            )
-        });
-        window.fcitx5.update(focused && window.text_focused, cursor);
+    /// Whether `Super` was held after the last input of the window.
+    pub fn super_down(&self, viewport: ViewportId) -> bool {
+        self.windows
+            .get(&viewport)
+            .is_some_and(|keys| keys.super_left_down || keys.super_right_down)
     }
 }
 
@@ -170,8 +134,6 @@ impl ImeState {
         if !cfg!(target_os = "linux") {
             return;
         }
-        #[cfg(target_os = "linux")]
-        ctx.with_plugin(|plugin: &mut ImePlugin| plugin.end_frame(ctx));
         if self.osk_hidden {
             ctx.output_mut(|o| o.ime = None);
             if let Some(focused_id) = ctx.memory(|m| m.focused()) {
