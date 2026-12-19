@@ -67,6 +67,7 @@ pub fn show(ctx: &egui::Context, draft: &mut DialogState) -> DialogAction {
     let mut open = true;
 
     egui::Window::new("Settings")
+        .id(crate::ui::per_window_id(ctx, "settings_dialog"))
         .default_size(egui::vec2(880.0, 640.0))
         .collapsible(false)
         .resizable(true)

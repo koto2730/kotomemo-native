@@ -12,6 +12,7 @@ pub fn show(ctx: &egui::Context, state: &mut EditorState) {
     let mut open = true;
 
     egui::Window::new("Save this file first")
+        .id(crate::ui::per_window_id(ctx, "save_first_dialog"))
         .collapsible(false)
         .resizable(false)
         .default_size(egui::vec2(460.0, 160.0))
