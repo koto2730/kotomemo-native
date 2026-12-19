@@ -65,6 +65,21 @@ jobs:
       - name: Build
         run: cargo build --release
 
+      # cargo-packager saves the AppRun it downloads as 0764 and copies it
+      # into the AppDir, where it ends up 0744. appimagetool (pulled from the
+      # `continuous` linuxdeploy-plugin-appimage) now refuses any AppDir
+      # file that others can't execute. cargo-packager only downloads tools
+      # missing from its cache, so placing AppRun there at 0755 first gives
+      # an AppDir that passes the check.
+      - name: Pre-seed AppRun with 0755 for the AppImage bundler
+        if: matrix.os == 'ubuntu-22.04'
+        run: |
+          tools="$HOME/.cache/.cargo-packager/AppImage"
+          mkdir -p "$tools"
+          curl --fail --location --retry 3 -o "$tools/AppRun-x86_64" \
+            https://github.com/tauri-apps/binary-releases/releases/download/apprun-old/AppRun-x86_64
+          chmod 755 "$tools/AppRun-x86_64"
+
       - name: Package
         run: cargo packager --release -f ${{ matrix.formats }}
 
