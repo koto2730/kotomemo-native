@@ -94,6 +94,7 @@ pub fn show(
     });
 
     egui::Window::new("Send palette")
+        .id(crate::ui::per_window_id(ctx, "send_palette"))
         .default_size(egui::vec2(560.0, 480.0))
         .collapsible(false)
         .constrain(true)

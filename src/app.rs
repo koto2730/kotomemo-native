@@ -478,7 +478,9 @@ impl EditorWindow {
         self.handle_dropped_files(ui);
         self.state.poll_send_result(ui.ctx());
 
-        egui::Panel::top("toolbar").show(ui, |ui| {
+        // Per-window id: see `per_window_id` for why a fixed one breaks the
+        // Find bar once a second window exists.
+        egui::Panel::top(crate::ui::per_window_id(ui.ctx(), "toolbar")).show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.menu_button("File", |ui| {
                     if ui.add(egui::Button::new("New Tab").shortcut_text("Ctrl+N")).clicked() {
@@ -1003,7 +1005,7 @@ impl EditorWindow {
         });
 
         if let Some(tab) = self.state.current() {
-            egui::Panel::bottom("status_bar").show(ui, |ui| {
+            egui::Panel::bottom(crate::ui::per_window_id(ui.ctx(), "status_bar")).show(ui, |ui| {
                 status_bar::show(
                     ui,
                     tab,
@@ -1024,6 +1026,7 @@ impl EditorWindow {
             };
 
             egui::Window::new("Save changes?")
+                .id(crate::ui::per_window_id(ui.ctx(), "save_changes_dialog"))
                 .collapsible(false)
                 .resizable(false)
                 .default_size(egui::vec2(360.0, 120.0))
@@ -1067,6 +1070,7 @@ impl EditorWindow {
         if self.app_close_confirm_open {
             let mut open = true;
             egui::Window::new("Close window?")
+                .id(crate::ui::per_window_id(ui.ctx(), "close_window_dialog"))
                 .collapsible(false)
                 .resizable(false)
                 .default_size(egui::vec2(380.0, 130.0))
@@ -1160,6 +1164,7 @@ impl EditorWindow {
             let mut close = false;
             let mut changed = false;
             egui::Window::new("Editor Font")
+                .id(crate::ui::per_window_id(ui.ctx(), "editor_font_dialog"))
                 .collapsible(false)
                 .resizable(false)
                 .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)

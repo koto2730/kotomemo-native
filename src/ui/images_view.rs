@@ -140,7 +140,7 @@ fn preview_modal(ctx: &egui::Context, path: &Path, state: &mut ImagesViewState) 
     let mut open = true;
 
     egui::Window::new(&name)
-        .id(egui::Id::new("image_preview_modal"))
+        .id(crate::ui::per_window_id(ctx, "image_preview_modal"))
         .default_size(egui::vec2(1000.0, 800.0))
         .constrain(true)
         .open(&mut open)
